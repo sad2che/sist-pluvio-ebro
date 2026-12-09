@@ -74,6 +74,7 @@ MODULOS_GRAFICOS = (
     ('23. Markov Estacional', 'SuperGraf_Markov_Estacional.ipynb', 'Diagnóstico'),
     ('24. PCI y Estacionalidad', 'SuperGraf_PCI_Estacionalidad.ipynb', 'Histórico'),
     ('25. Curvas SDF y EDI', 'SuperGraf_SDF_Sequias_EDI.ipynb', 'Sequías SPI'),
+    ('25b. SDF y EDI (Pooling)', 'SuperGraf_SDF_Sequias_EDI_Pooling_v2.ipynb', 'Sequías SPI'),
     ('26. Pettitt y Teleconex.', 'SuperGraf_Pettitt_Teleconexiones.ipynb', 'Histórico'),
 )
 
@@ -335,7 +336,7 @@ if not st.session_state.ruta_excel_grande:
 else:
     tabs = st.tabs([
         '🎯 Dashboard Ejecutivo',
-        '📋 Todos (3-26)',
+        '📋 Todos (3-26 + Pooling)',
         '🌧️ Campaña',
         '📈 Histórico',
         '🌵 Sequías SPI'
