@@ -216,8 +216,46 @@ def clasificar_estado_spi(val_spi):
     return 'Sequía Severa / Extrema', '#E34A33'
 
 
+NOMBRES_ZONAS = {
+    '01A': '01A - Ebro | Canal Imperial',
+    '01B': '01B - Ebro | Emb. Ebro',
+    '02A': '02A - Najerilla | Regadío Tirón-Najerilla',
+    '02B': '02B - Najerilla | Emb. Mansilla',
+    '03A': '03A - Iregua | Regadío Iregua',
+    '03B': '03B - Iregua | Emb. del Iregua',
+    '04A': '04A - Leza a Huecha | Regadíos Leza-Huecha',
+    '04B': '04B - Leza a Huecha | Emb. Leza a Huecha',
+    '05A': '05A - Jalón | Regadíos Jalón',
+    '05B': '05B - Jalón | Embalses Jalón',
+    '06A': '06A - Huerva | Regadíos Huerva',
+    '06B': '06B - Huerva | Embalses Huerva',
+    '07A': '07A - Aguas Vivas | Regadíos Aguas Vivas',
+    '07B': '07B - Aguas Vivas | Embalses Aguas Vivas',
+    '08A': '08A - Martín | Regadíos Martín',
+    '08B': '08B - Martín | Embalses del Martín',
+    '09A': '09A - Guadalope | Regadíos Guadalope Bajo',
+    '09B': '09B - Guadalope | Cuenca del Guadalope',
+    '10A': '10A - Matarraña | Regadíos Matarraña',
+    '10B': '10B - Matarraña | Embalse de Pena',
+    '11A': '11A - Bajo Ebro | Regadíos tramo bajo del Ebro',
+    '11B': '11B - Bajo Ebro | Embalse de Guiamets',
+    '12A': '12A - Segre | Regadíos tramo bajo Segre',
+    '12B': '12B - Segre | Segre y Pallaresa hasta Rialb y Camarasa',
+    '13A': '13A - Ésera y Ribagorzana | Regadíos Aragón y Cat.',
+    '13B': '13B - Ésera y Ribagorzana | Cuencas embalses Barasona y Sta. Ana',
+    '14A': '14A - Gállego y Cinca | Regadíos Alto Aragón',
+    '14B': '14B - Gállego y Cinca | Embalses Sistema Alto Aragón',
+    '15A': '15A - Aragón y Arba | Bardenas',
+    '15B': '15B - Aragón y Arba | Embalse de Yesa',
+    '16A': '16A - Irati, Arga y Ega | Riegos Navarra',
+    '16B': '16B - Irati, Arga y Ega | Embalses Riegos Navarra',
+    '17A': '17A - Bayas, Zadorra e Inglares | Regadíos Zadorra-Ayuda',
+    '17B': '17B - Bayas, Zadorra e Inglares | Sistema Zadorra',
+    '18':  '18 - Garona | Garona'
+}
+
 for k in ('ruta_excel_wiski', 'ruta_excel_grande',
-          'modulo_activo', 'ultimo_wiski'):
+          'modulo_activo', 'ultimo_wiski', 'ambito_sel', 'zona_sel'):
     st.session_state.setdefault(k, None)
 
 st.session_state.setdefault('cache_graficas', {})
@@ -227,23 +265,67 @@ with st.sidebar:
     st.title('💧 Cuenca del Ebro')
     st.caption('Sistema Pluviométrico y Sequías (SAIH / WISKI)')
     st.divider()
-    st.subheader('1. Fichero Madre WISKI')
-    up = st.file_uploader(
-        'Cargar Excel histórico (Fecha, Precipitación C.Ebro)',
-        type=['xlsx', 'xls']
+    st.subheader('1. Ámbito Espacial y Datos')
+    ambito = st.radio(
+        'Seleccionar ámbito de análisis:',
+        ['Total Cuenca del Ebro', 'Subcuencas / Zonas Explotación'],
+        key='radio_ambito'
     )
-    if up is not None:
-        if st.session_state.ultimo_wiski != up.name:
-            for f_old in TEMP_DIR.glob('*.xlsx'):
-                f_old.unlink(missing_ok=True)
-            st.session_state.ruta_excel_grande = None
-            st.session_state.cache_graficas.clear()
-            st.session_state.modulo_activo = None
-            st.session_state.ultimo_wiski = up.name
-        dest = TEMP_DIR / up.name
-        dest.write_bytes(up.getbuffer())
-        st.session_state.ruta_excel_wiski = dest
-        st.success(f'Base cargada: {up.name}')
+    if ambito == 'Total Cuenca del Ebro':
+        st.session_state.zona_sel = 'Cuenca del Ebro'
+        up = st.file_uploader(
+            'Cargar Excel histórico (Fecha, Precipitación C.Ebro)',
+            type=['xlsx', 'xls'],
+            key='up_ebro'
+        )
+        if up is not None:
+            clave_id = f'EBRO_{up.name}'
+            if st.session_state.ultimo_wiski != clave_id:
+                for f_old in TEMP_DIR.glob('*.xlsx'):
+                    f_old.unlink(missing_ok=True)
+                st.session_state.ruta_excel_grande = None
+                st.session_state.cache_graficas.clear()
+                st.session_state.modulo_activo = None
+                st.session_state.ultimo_wiski = clave_id
+            dest = TEMP_DIR / up.name
+            dest.write_bytes(up.getbuffer())
+            st.session_state.ruta_excel_wiski = dest
+            st.success(f'Base cargada: {up.name}')
+    else:
+        up_z = st.file_uploader(
+            'Cargar Excel de Zonas (Fecha, 01A, 01B...)',
+            type=['xlsx', 'xls', 'csv'],
+            key='up_zonas'
+        )
+        if up_z is not None:
+            df_z = pd.read_csv(up_z) if up_z.name.lower().endswith('.csv') else pd.read_excel(up_z)
+            col_f_z = df_z.columns[0]
+            zonas_disp = [str(c).strip() for c in df_z.columns[1:]]
+            zona_elegida = st.selectbox(
+                'Elige la Zona / Subcuenca:',
+                zonas_disp,
+                format_func=lambda z: NOMBRES_ZONAS.get(z, z),
+                key='sel_zona_box'
+            )
+            nombre_completo_z = NOMBRES_ZONAS.get(zona_elegida, f'Zona {zona_elegida}')
+            st.session_state.zona_sel = nombre_completo_z
+            clave_id = f'ZONA_{up_z.name}_{zona_elegida}'
+            if st.session_state.ultimo_wiski != clave_id:
+                for f_old in TEMP_DIR.glob('*.xlsx'):
+                    f_old.unlink(missing_ok=True)
+                st.session_state.ruta_excel_grande = None
+                st.session_state.cache_graficas.clear()
+                st.session_state.modulo_activo = None
+                st.session_state.ultimo_wiski = clave_id
+            df_sub = df_z[[col_f_z, zona_elegida]].copy()
+            df_sub.columns = ['Fecha', 'Precipitación C.Ebro (mm)']
+            df_sub['Fecha'] = pd.to_datetime(df_sub['Fecha'], errors='coerce')
+            df_sub['Precipitación C.Ebro (mm)'] = pd.to_numeric(df_sub['Precipitación C.Ebro (mm)'], errors='coerce')
+            df_sub = df_sub.dropna(subset=['Fecha', 'Precipitación C.Ebro (mm)']).reset_index(drop=True)
+            dest = TEMP_DIR / f'Base_Zona_{zona_elegida}.xlsx'
+            df_sub.to_excel(dest, index=False)
+            st.session_state.ruta_excel_wiski = dest
+            st.success(f'{nombre_completo_z} lista ({len(df_sub)} meses válidos)')
 
     st.subheader('2. Motor de Cálculo')
     if st.button('⚙️ 2. Calcular Excel Grande', use_container_width=True,
@@ -309,7 +391,8 @@ with st.sidebar:
                         pb
                     )
         bar.empty()
-        nz = f"Graficas_Ebro_{hoy.strftime('%Y-%m')}.zip"
+        z_tag = re.sub(r'[^a-zA-Z0-9_-]', '_', str(st.session_state.get('zona_sel') or 'Ebro'))
+        nz = f"Graficas_{z_tag}_{hoy.strftime('%Y-%m')}.zip"
         st.download_button(
             f'⬇️ Descargar {nz}',
             zbuf.getvalue(),
@@ -327,7 +410,8 @@ with st.sidebar:
 
 
 
-st.header('Panel de Control Hidrológico y Sequías - Cuenca del Ebro')
+amb_hdr = st.session_state.get('zona_sel') or 'Cuenca del Ebro'
+st.header(f'Panel de Control Hidrológico y Sequías — {amb_hdr}')
 if not st.session_state.ruta_excel_grande:
     st.warning(
         '👈 Sube el fichero Excel base de WISKI en el menú lateral y pulsa '
